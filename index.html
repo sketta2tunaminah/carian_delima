@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Semakan DELIMa SKTTA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Library untuk memproses CSV -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .glass { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.3); }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .loading-spinner { border: 3px solid #f3f3f3; border-top: 3px solid #4f46e5; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-md">
+        
+        <!-- SEKSYEN 1: LOGIN IBU BAPA -->
+        <div id="login-section" class="glass p-8 rounded-3xl shadow-2xl transition-all">
+            <div class="text-center mb-8">
+                <div class="bg-indigo-600 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 rotate-3 shadow-lg">
+                    <i class="fas fa-key text-white text-2xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800 tracking-tight">Akses Ibu Bapa</h1>
+                <p class="text-slate-500 text-sm mt-2">Sila masukkan kod 1074 untuk memulakan carian data DELIMa murid.</p>
+            </div>
+            
+            <div class="space-y-4">
+                <input type="password" id="parent-pass" maxlength="4" placeholder="KOD KESELAMATAN" 
+                    class="w-full px-5 py-4 rounded-2xl border-2 border-slate-100 focus:border-indigo-500 focus:outline-none text-center text-3xl tracking-[0.5em] font-black">
+                <button onclick="verifyAccess()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl transition-all shadow-indigo-200 shadow-lg active:scale-95">
+                    SAHKAN & MASUK
+                </button>
+                <p id="login-error" class="text-red-500 text-xs text-center hidden font-bold">Kod tidak sah. Sila semak semula.</p>
+            </div>
+        </div>
+
+        <!-- SEKSYEN 2: CARIAN DATA -->
+        <div id="search-section" class="hidden glass p-8 rounded-3xl shadow-2xl">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">Carian Murid</h2>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span id="status-icon" class="w-2 h-2 rounded-full bg-yellow-400"></span>
+                        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest" id="data-status">Memproses Data...</p>
+                    </div>
+                </div>
+                <button onclick="location.reload()" class="text-slate-400 hover:text-red-500 p-2">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+
+            <div class="relative mb-4">
+                <input type="text" id="search-input" placeholder="No. Kad Pengenalan" 
+                    class="w-full px-5 py-4 rounded-2xl border-2 border-slate-100 focus:border-indigo-500 focus:outline-none text-lg font-medium">
+                <div class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300">
+                    <i class="fas fa-id-card-alt text-xl"></i>
+                </div>
+            </div>
+            <p class="text-[10px] text-slate-400 mb-6 italic">*Contoh: 120503102372 (Tanpa sempang)</p>
+
+            <button onclick="performSearch()" id="search-btn" class="w-full bg-slate-800 hover:bg-black text-white font-bold py-4 rounded-2xl transition-all mb-8 flex items-center justify-center gap-3">
+                <i class="fas fa-search"></i> SEMAK SEKARANG
+            </button>
+
+            <!-- KEPUTUSAN CARIAN -->
+            <div id="result-area" class="hidden fade-in space-y-4">
+                <div class="bg-white p-6 rounded-2xl border-2 border-indigo-50 shadow-sm relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-4 opacity-5">
+                        <i class="fas fa-graduation-cap text-6xl"></i>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="text-[9px] font-black text-indigo-500 uppercase tracking-widest">Nama Murid</label>
+                        <p id="res-nama" class="text-slate-800 font-bold text-lg leading-tight uppercase"></p>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4 pb-4 border-b border-slate-50">
+                        <div>
+                            <label class="text-[9px] font-black text-indigo-500 uppercase tracking-widest">Kelas / Tahun</label>
+                            <p id="res-kelas" class="text-slate-700 font-bold"></p>
+                        </div>
+                        <div>
+                            <label class="text-[9px] font-black text-indigo-500 uppercase tracking-widest">No. KP</label>
+                            <p id="res-kp" class="text-slate-700 font-bold"></p>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 space-y-4">
+                        <div class="bg-indigo-50 p-4 rounded-xl">
+                            <label class="text-[9px] font-black text-indigo-600 uppercase tracking-widest flex items-center gap-1">
+                                <i class="fas fa-envelope"></i> ID DELIMA
+                            </label>
+                            <p id="res-id" class="text-indigo-900 font-mono text-sm break-all font-bold mt-1 select-all"></p>
+                        </div>
+
+                        <div class="bg-amber-50 p-4 rounded-xl border border-amber-100">
+                            <label class="text-[9px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-1">
+                                <i class="fas fa-lock"></i> KATA LALUAN
+                            </label>
+                            <p id="res-pass" class="text-amber-900 font-mono font-black text-xl mt-1 select-all"></p>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-center text-[10px] text-slate-400">Sila ambil gambar skrin ini untuk rujukan murid.</p>
+            </div>
+
+            <!-- RALAT DATA TIDAK DITEMUI -->
+            <div id="no-result" class="hidden text-center p-8 bg-red-50 rounded-2xl border border-red-100 text-red-600 fade-in">
+                <i class="fas fa-search-minus text-3xl mb-3 opacity-50"></i>
+                <p class="font-bold">Maaf, Data Tidak Ditemui</p>
+                <p class="text-xs mt-1">Sila pastikan No. KP dimasukkan dengan betul tanpa simbol.</p>
+            </div>
+        </div>
+
+        <p class="text-center text-slate-400 text-[10px] mt-8 uppercase tracking-[0.3em] font-medium">Sistem DELIMa SKTTA 2024/2025</p>
+    </div>
+
+    <script>
+        let studentDatabase = [];
+        const PASS_KEY = "1074";
+        // Nama fail CSV anda (pastikan sama dengan fail yang dimuat naik/disimpan)
+        const CSV_FILE = "DELIMA MURID 2024/2025 - DELIMA.csv";
+
+        // 1. Muat data CSV secara dinamik dari folder yang sama
+        function loadFullData() {
+            const statusText = document.getElementById('data-status');
+            const statusIcon = document.getElementById('status-icon');
+
+            Papa.parse(CSV_FILE, {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    // Petakan data mengikut header fail anda
+                    studentDatabase = results.data.map(row => {
+                        // Kenal pasti lajur nama (mengendalikan ruang kosong jika ada)
+                        const namaKey = Object.keys(row).find(k => k.trim() === 'NAMA') || 'NAMA ';
+                        const kpKey = Object.keys(row).find(k => k.trim() === 'NO KP') || 'NO KP';
+                        const idKey = Object.keys(row).find(k => k.trim() === 'ID DELIMA') || 'ID DELIMA';
+                        const passKey = Object.keys(row).find(k => k.trim() === 'KATA LALUAN') || 'KATA LALUAN';
+                        const tahunKey = Object.keys(row).find(k => k.trim() === 'TAHUN') || 'TAHUN';
+
+                        return {
+                            tahun: row[tahunKey],
+                            id: row[idKey],
+                            pass: row[passKey],
+                            nama: row[namaKey],
+                            kp: String(row[kpKey] || "").trim().replace(/\D/g, '')
+                        };
+                    }).filter(s => s.kp !== "");
+
+                    console.log("Database bersedia:", studentDatabase.length, "rekod.");
+                    statusText.innerText = `${studentDatabase.length} Rekod Murid Sedia Ada`;
+                    statusIcon.classList.remove('bg-yellow-400');
+                    statusIcon.classList.add('bg-green-500');
+                },
+                error: function(err) {
+                    console.error("Gagal baca CSV:", err);
+                    statusText.innerText = "Gagal memuatkan pangkalan data!";
+                    statusIcon.classList.add('bg-red-500');
+                }
+            });
+        }
+
+        // 2. Sahkan Akses Ibu Bapa
+        function verifyAccess() {
+            const input = document.getElementById('parent-pass').value;
+            if (input === PASS_KEY) {
+                document.getElementById('login-section').classList.add('hidden');
+                document.getElementById('search-section').classList.remove('hidden');
+                loadFullData(); // Muat data hanya selepas login berjaya
+            } else {
+                const err = document.getElementById('login-error');
+                err.classList.remove('hidden');
+                setTimeout(() => err.classList.add('hidden'), 3000);
+            }
+        }
+
+        // 3. Fungsi Carian
+        function performSearch() {
+            const query = document.getElementById('search-input').value.trim().replace(/\D/g, '');
+            const resultArea = document.getElementById('result-area');
+            const noResult = document.getElementById('no-result');
+
+            if (!query) return;
+
+            // Cari dalam database
+            const student = studentDatabase.find(s => s.kp === query);
+
+            if (student) {
+                document.getElementById('res-nama').innerText = student.nama || "TIADA NAMA";
+                document.getElementById('res-kelas').innerText = student.tahun || "-";
+                document.getElementById('res-kp').innerText = student.kp;
+                document.getElementById('res-id').innerText = student.id || "TIADA ID";
+                document.getElementById('res-pass').innerText = student.pass || "-";
+
+                resultArea.classList.remove('hidden');
+                noResult.classList.add('hidden');
+            } else {
+                resultArea.classList.add('hidden');
+                noResult.classList.remove('hidden');
+            }
+        }
+
+        // Sokongan butang Enter
+        document.getElementById('parent-pass').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') verifyAccess();
+        });
+        document.getElementById('search-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') performSearch();
+        });
+    </script>
+</body>
+</html>
